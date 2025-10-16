@@ -1,0 +1,107 @@
+import express from "express";
+
+const app = express();
+app.use(express.json());
+
+let joias = [
+    { id: 1, nome: "Anel de Ouro", preco: 500, tipo: "anel" },
+    { id: 2, nome: "Colar de Prata", preco: 120, tipo: "colar" },
+    { id: 3, nome: "Brinco de Pérola", preco: 80, tipo: "brinco" }
+];
+let nextId = 4;
+
+app.get('/recurso', (_, res) => {
+    res.json(joias);
+});
+
+app.get('/recurso/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const joia = joias.find(j => j.id === id);
+    if (!joia) return res.status(404).json({ erro: "Joia não encontrada" });
+    res.json(joia);
+});
+
+app.post('/recurso', (req, res) => {
+    const { nome, preco, tipo } = req.body;
+    if (!nome || preco == null) return res.status(400).json({ erro: "Nome e preço são obrigatórios" });
+    const nova = { id: nextId++, nome, preco, tipo };
+    joias.push(nova);
+    res.status(201).json(nova);
+});
+
+app.put('/recurso/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const joia = joias.find(j => j.id === id);
+    if (!joia) return res.status(404).json({ erro: "Joia não encontrada" });
+
+    const { nome, preco, tipo } = req.body;
+    if (nome) joia.nome = nome;
+    if (preco != null) joia.preco = preco;
+    if (tipo) joia.tipo = tipo;
+
+    res.json(joia);
+});
+
+app.delete('/recurso/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const index = joias.findIndex(j => j.id === id);
+    if (index === -1) return res.status(404).json({ erro: "Joia não encontrada" });
+    const removida = joias.splice(index, 1);
+    res.json(removida[0]);
+});
+
+// ------------------------------
+
+// Professor, botamos o caminho dessa parte como "joias" invés de "recurso" pois o navegador
+// entende essas rotas como strings percententes ao ':id' das rotas passadas (como 'recurso/:id')
+
+app.get('/joias/filtro', (req, res) => {
+    const precoMax = parseFloat(req.query.precoMax);
+    if (isNaN(precoMax)) return res.status(400).json({ erro: "Preço máximo inválido" });
+    const filtradas = joias.filter(j => j.preco <= precoMax);
+    res.json(filtradas);
+});
+
+app.get('/joias/qntd', (_, res) => {
+    res.json({ quantidade: joias.length });
+});
+
+app.get('/joias/primeira', (_, res) => {
+    if (joias.length === 0) return res.status(404).json({ erro: "Nenhuma joia cadastrada" });
+    res.json(joias[0]);
+});
+
+app.get('/joias/ultima', (_, res) => {
+    if (joias.length === 0) return res.status(404).json({ erro: "Nenhuma joia cadastrada" });
+    res.json(joias[joias.length - 1]);
+});
+
+app.post('/joias/lote', (req, res) => {
+    const novas = req.body;
+    if (!Array.isArray(novas)) return res.status(400).json({ erro: "Envie um array de joias" });
+
+    const criadas = novas.map(j => ({
+        id: nextId++,
+        nome: j.nome,
+        preco: j.preco,
+        tipo: j.tipo
+    }));
+
+    joias.push(...criadas);
+    res.status(201).json(criadas);
+});
+
+app.get('/joias/estatisticas', (_, res) => {
+    if (joias.length === 0) return res.json({ mediaPreco: 0 });
+    const media = joias.reduce((acc, j) => acc + j.preco, 0) / joias.length;
+    const max = Math.max(...joias.map(j => j.preco));
+    const min = Math.min(...joias.map(j => j.preco));
+    res.json({
+        total: joias.length,
+        mediaPreco: media.toFixed(2),
+        precoMinimo: min,
+        precoMaximo: max
+    });
+});
+
+app.listen(3000, () => console.log("http://localhost:3000"));
